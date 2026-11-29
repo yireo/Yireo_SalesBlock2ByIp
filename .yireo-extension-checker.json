@@ -1,0 +1,6 @@
+{
+    "ignore": [
+        "Magento_Ui",
+        "magento/module-ui"
+    ]
+}
