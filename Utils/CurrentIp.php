@@ -13,6 +13,7 @@ namespace Yireo\SalesBlock2ByIp\Utils;
 
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\RequestInterface;
+use Wikimedia\IPUtils;
 use Yireo\SalesBlock2ByIp\Config\Config;
 
 class CurrentIp
@@ -33,8 +34,11 @@ class CurrentIp
             return '';
         }
 
-        $trustedProxies = $this->config->getTrustedProxies();
-        if (!in_array($remoteAddress, $trustedProxies, true)) {
+        $trustedProxies = array_filter(array_map(
+            fn (string $proxy) => $this->toKey($proxy),
+            $this->config->getTrustedProxies()
+        ));
+        if (!in_array($this->toKey($remoteAddress), $trustedProxies, true)) {
             return $remoteAddress;
         }
 
@@ -45,7 +49,7 @@ class CurrentIp
                 break;
             }
 
-            if (!in_array($forwardedIp, $trustedProxies, true)) {
+            if (!in_array($this->toKey($forwardedIp), $trustedProxies, true)) {
                 return $forwardedIp;
             }
         }
@@ -60,6 +64,16 @@ class CurrentIp
         }
 
         return (string)$this->request->getServer($name);
+    }
+
+    private function toKey(string $ip): string
+    {
+        $canonicalIp = IPUtils::canonicalize($ip);
+        if (!is_string($canonicalIp)) {
+            return '';
+        }
+
+        return (string)IPUtils::toHex($canonicalIp);
     }
 
     private function normalize(string $ip): string
