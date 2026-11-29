@@ -8,7 +8,7 @@
         "Yireo_SalesBlock2"
     ],
     "phpcs_severity": "6",
-    "phpstan_level": "5",
+    "phpstan_level": "8",
     "php_versions": [
         "8.1",
         "8.2",
