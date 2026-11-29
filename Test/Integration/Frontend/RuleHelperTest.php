@@ -5,6 +5,7 @@ namespace Yireo\SalesBlock2ByIp\Test\Integration\Frontend;
 use Magento\Framework\App\Config\MutableScopeConfigInterface;
 use Magento\Framework\Exception\NotFoundException;
 use Magento\Framework\ObjectManagerInterface;
+use Magento\Store\Model\ScopeInterface;
 use Magento\TestFramework\Helper\Bootstrap;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -172,6 +173,8 @@ class RuleHelperTest extends TestCase
 
     private function setConfigValue(string $configPath, mixed $value): void
     {
-        $this->objectManager->get(MutableScopeConfigInterface::class)->setValue($configPath, $value);
+        $config = $this->objectManager->get(MutableScopeConfigInterface::class);
+        $config->setValue($configPath, $value);
+        $config->setValue($configPath, $value, ScopeInterface::SCOPE_STORE, 'default');
     }
 }

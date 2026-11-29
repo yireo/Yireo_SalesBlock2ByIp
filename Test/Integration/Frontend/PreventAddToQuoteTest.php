@@ -3,6 +3,7 @@
 namespace Yireo\SalesBlock2ByIp\Test\Integration\Frontend;
 
 use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product;
 use Magento\Framework\App\Config\MutableScopeConfigInterface;
 use Magento\Quote\Model\Quote;
 use Magento\TestFramework\Helper\Bootstrap;
@@ -15,7 +16,7 @@ use Yireo\SalesBlock2ByIp\Test\Integration\ClientIp;
  * @magentoAppArea frontend
  * @magentoAppIsolation enabled
  * @magentoDbIsolation enabled
- * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+ * @magentoDataFixture Magento/Catalog/_files/product_without_options_with_stock_data.php
  */
 class PreventAddToQuoteTest extends TestCase
 {
@@ -46,7 +47,8 @@ class PreventAddToQuoteTest extends TestCase
         $this->setClientIp('198.51.100.7', '203.0.113.5');
         $quote = $this->createQuote();
 
-        $quote->addProduct($this->getProduct());
+        $item = $quote->addProduct($this->getProduct());
+        $this->assertFalse(is_string($item), is_string($item) ? $item : '');
         $this->assertCount(1, $quote->getAllItems());
     }
 
@@ -65,8 +67,11 @@ class PreventAddToQuoteTest extends TestCase
         return $quote;
     }
 
-    private function getProduct()
+    private function getProduct(): Product
     {
-        return Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class)->get('simple');
+        /** @var Product $product */
+        $product = Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class)->get('simple');
+
+        return $product;
     }
 }
