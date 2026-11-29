@@ -80,20 +80,26 @@ export function defineSalesBlockByIpTests(theme: string) {
         await expectAllowed(page);
     });
 
-    test('uses the rightmost untrusted IP of X-Forwarded-For behind a trusted proxy', async function ({page}) {
-        await configure(page, theme, {'salesblock/settings/trusted_proxies': clientIp});
-        const proxyIp = await detectClientIp(page);
-        await configure(page, theme, {'salesblock/settings/trusted_proxies': [clientIp, proxyIp].join(',')});
-
+    test.describe('behind a trusted proxy', function () {
         const headers = {'X-Forwarded-For': '8.8.8.8, 198.51.100.7'};
-        await createRule(page, '8.8.8.8');
-        await addToCart(page, headers);
-        await expectAllowed(page);
 
-        await deleteAllRules(page);
-        await createRule(page, '198.51.100.7');
-        await addToCart(page, headers);
-        await expectBlocked(page, '198.51.100.7');
+        test.beforeEach(async function ({page}) {
+            await configure(page, theme, {'salesblock/settings/trusted_proxies': clientIp});
+            const proxyIp = await detectClientIp(page);
+            await configure(page, theme, {'salesblock/settings/trusted_proxies': [clientIp, proxyIp].join(',')});
+        });
+
+        test('blocks the rightmost untrusted IP of X-Forwarded-For', async function ({page}) {
+            await createRule(page, '198.51.100.7');
+            await addToCart(page, headers);
+            await expectBlocked(page, '198.51.100.7');
+        });
+
+        test('ignores a forged leftmost IP of X-Forwarded-For', async function ({page}) {
+            await createRule(page, '8.8.8.8');
+            await addToCart(page, headers);
+            await expectAllowed(page);
+        });
     });
 
     test('does not block when SalesBlock is disabled', async function ({page}) {

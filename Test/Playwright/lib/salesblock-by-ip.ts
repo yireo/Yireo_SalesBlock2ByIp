@@ -7,6 +7,8 @@ export const LUMA_THEME = 'Magento/luma';
 
 export const BLOCKED_MESSAGE = /Your IP address (\S+) is not allowed to place orders/;
 
+const MESSAGE_TIMEOUT = 15000;
+
 const SKU = 'salesblock-by-ip-product';
 const PRODUCT_PATH = '/' + SKU + '.html';
 
@@ -18,6 +20,7 @@ const ADMIN_USER = {
     lastname: 'ByIp',
     resources: [
         'Magento_Backend::admin',
+        'Magento_Backend::dashboard',
         'Magento_Sales::sales',
         'Yireo_SalesBlock2::overview',
         'Yireo_SalesBlock2::rules',
@@ -100,8 +103,10 @@ export async function loginAsAdmin(page: Page) {
 }
 
 async function getAdminFormKey(page: Page): Promise<string> {
-    if (!page.url().includes('/' + adminPath() + '/')) {
+    await page.goto(`/${adminPath()}/salesblock/rule/index/`);
+    if (await page.locator('#username').count() > 0) {
         await loginAsAdmin(page);
+        await page.goto(`/${adminPath()}/salesblock/rule/index/`);
     }
 
     const formKey = await page.evaluate(() => (window as any).FORM_KEY as string | undefined);
@@ -147,21 +152,25 @@ export async function deleteAllRules(page: Page) {
 }
 
 /**
- * Add the product to the cart via the product page of the current theme
+ * Add the product to the cart by submitting the form of the product page of the current theme
+ *
+ * The form is submitted natively, because the AJAX submit of Luma redirects to the product page while the messages
+ * section is still being reloaded, which randomly loses the error message
  */
 export async function addToCart(page: Page, headers: Record<string, string> = {}) {
     await page.setExtraHTTPHeaders(headers);
     await page.goto(PRODUCT_PATH);
     await page.waitForLoadState('networkidle');
 
-    const button = page.locator('#product-addtocart-button');
-    await expect(button, 'Add to cart button').toBeVisible();
+    const form = page.locator('#product_addtocart_form');
+    await expect(page.locator('#product-addtocart-button'), 'Add to cart button').toBeVisible();
+    await expect(form.locator('input[name="form_key"]'), 'Form key of the product form').not.toHaveValue('');
     await Promise.all([
         page.waitForResponse(response => response.url().includes('checkout/cart/add')
             && response.request().method() === 'POST'),
-        button.click(),
+        form.evaluate(element => HTMLFormElement.prototype.submit.call(element)),
     ]);
-    await page.waitForLoadState('load');
+    await page.waitForLoadState('networkidle');
 }
 
 export async function getCartCount(page: Page): Promise<number> {
@@ -175,7 +184,8 @@ export async function getCartCount(page: Page): Promise<number> {
 }
 
 export async function expectBlocked(page: Page, ip: string) {
-    await expect(page.getByText(`Your IP address ${ip} is not allowed to place orders`).first()).toBeVisible();
+    await expect(page.getByText(`Your IP address ${ip} is not allowed to place orders`).first())
+        .toBeVisible({timeout: MESSAGE_TIMEOUT});
     expect(await getCartCount(page), 'Items in the cart').toBe(0);
 }
 
@@ -192,7 +202,7 @@ export async function detectClientIp(page: Page, headers: Record<string, string>
     try {
         await addToCart(page, headers);
         const message = page.getByText(BLOCKED_MESSAGE).first();
-        await expect(message, 'Message with the detected IP').toBeVisible();
+        await expect(message, 'Message with the detected IP').toBeVisible({timeout: MESSAGE_TIMEOUT});
         const ip = (await message.innerText()).match(BLOCKED_MESSAGE)?.[1];
         expect(ip, 'Detected client IP').toBeTruthy();
 
