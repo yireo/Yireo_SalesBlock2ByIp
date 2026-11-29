@@ -65,6 +65,32 @@ class IpMatcher
     }
 
     /**
+     * Check whether a pattern is "*", a single IP address or a range that is able to match any IP
+     *
+     * @param string $pattern
+     * @return bool
+     */
+    public function isValidPattern(string $pattern): bool
+    {
+        $pattern = trim($pattern, " \f\n\r\t\v\x00");
+        if ($pattern === '*' || $this->canonicalize($pattern) !== null) {
+            return true;
+        }
+
+        if (!IPUtils::isValidRange($pattern)) {
+            return false;
+        }
+
+        try {
+            [$start, $end] = IPUtils::parseRange($pattern);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return is_string($start) && is_string($end);
+    }
+
+    /**
      * @param string $ip
      * @return string|null
      */

@@ -11,94 +11,164 @@
 
 namespace Yireo\SalesBlock2ByIp\Test\Unit\Matcher;
 
+use Magento\Framework\Exception\LocalizedException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\DataProviderExternal;
+use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Yireo\SalesBlock2\Api\Data\RuleInterface;
+use Yireo\SalesBlock2\Api\MatcherValidatorInterface;
 use Yireo\SalesBlock2\Exception\NoMatchException;
 use Yireo\SalesBlock2\Helper\Data;
 use Yireo\SalesBlock2\Logger\Debugger;
 use Yireo\SalesBlock2\RuleMatch\RuleMatch;
 use Yireo\SalesBlock2ByIp\Matcher\Matcher as Target;
+use Yireo\SalesBlock2ByIp\Test\Unit\DataProvider\IpPatterns;
 use Yireo\SalesBlock2ByIp\Utils\CurrentIp;
 use Yireo\SalesBlock2ByIp\Utils\IpMatcher;
 
 class MatcherTest extends TestCase
 {
-    /**
-     * @var string
-     */
-    private $currentIpValue = '';
+    private string $currentIpValue = '';
 
     /**
-     * @var string
+     * @var string[]
      */
-    private $currentMatchPattern = '';
+    private array $matchPatterns = [];
 
-    /**
-     * Test the code that is used in the rules conditions
-     */
-    public function testGetCode()
+    private Debugger&MockObject $debugger;
+
+    protected function setUp(): void
     {
-        $target = $this->getTargetObject();
-        $this->assertSame($target->getCode(), 'ip');
+        $this->debugger = $this->createMock(Debugger::class);
     }
 
-    /**
-     * Test whether the name makes sense
-     */
-    public function testGetName()
+    public function testGetCode(): void
     {
-        $target = $this->getTargetObject();
-        $this->assertNotEmpty($target->getName());
+        $this->assertSame('ip', $this->getTargetObject()->getCode());
     }
 
-    /**
-     * Test whether the description makes sense
-     */
-    public function testGetDescription()
+    public function testGetName(): void
     {
-        $target = $this->getTargetObject();
-        $this->assertNotEmpty($target->getDescription());
+        $this->assertNotEmpty($this->getTargetObject()->getName());
     }
 
-    /**
-     * Test whether basic matching of IP addresses works
-     *
-     * @dataProvider \Yireo\SalesBlock2ByIp\Test\Unit\DataProvider\IpPatterns::getData()
-     * @param string $ipValue
-     * @param string $matchPattern
-     * @param bool $expectedReturnValue
-     * @throws NoMatchException
-     */
-    public function testMatch(string $ipValue, string $matchPattern, bool $expectedReturnValue)
+    public function testGetDescription(): void
+    {
+        $this->assertNotEmpty($this->getTargetObject()->getDescription());
+    }
+
+    #[DataProviderExternal(IpPatterns::class, 'getData')]
+    public function testMatch(string $ipValue, string $matchPattern, bool $expectedReturnValue): void
     {
         $this->currentIpValue = $ipValue;
-        $this->currentMatchPattern = $matchPattern;
-
+        $this->matchPatterns = [$matchPattern];
         $target = $this->getTargetObject();
 
-        if ($expectedReturnValue === true) {
-            $currentValue = $this->getCurrentIp()->getValue();
-            $message = sprintf('Comparing "%s" with "%s"', $currentValue, $matchPattern);
-            $match = $target->match($matchPattern);
-            $this->assertInstanceOf(RuleMatch::class, $match, $message);
-            $this->assertMessageDoesNotRevealPattern($match, $matchPattern);
-        } else {
+        if ($expectedReturnValue === false) {
             $this->expectException(NoMatchException::class);
             $target->match($matchPattern);
+            return;
         }
+
+        $message = sprintf('Comparing "%s" with "%s"', $ipValue, $matchPattern);
+        $match = $target->match($matchPattern);
+        $this->assertInstanceOf(RuleMatch::class, $match, $message);
+        $this->assertMessageDoesNotRevealPattern($match, $matchPattern);
+    }
+
+    public function testMatchReturnsTheFirstMatchingPattern(): void
+    {
+        $this->currentIpValue = '192.168.1.5';
+        $this->matchPatterns = ['10.0.0.1', '192.168.1.0/24', '*'];
+
+        $this->debugger->expects($this->once())
+            ->method('debug')
+            ->with('IP 192.168.1.5 matched pattern 192.168.1.0/24');
+
+        $match = $this->getTargetObject()->match('10.0.0.1, 192.168.1.0/24, *');
+        $this->assertStringContainsString('192.168.1.5', $this->getMessage($match));
+        $this->assertSame('Blocked: 192.168.1.5', $this->getMessage($match, 'Blocked: %ip%'));
+    }
+
+    public function testNoMatchDoesNotLogAnything(): void
+    {
+        $this->currentIpValue = '192.168.1.5';
+        $this->matchPatterns = ['10.0.0.1', '10.0.0.0/8'];
+
+        $this->debugger->expects($this->never())->method('debug');
+
+        $this->expectException(NoMatchException::class);
+        $this->getTargetObject()->match('10.0.0.1, 10.0.0.0/8');
+    }
+
+    public function testNoPatternsDoNotMatch(): void
+    {
+        $this->currentIpValue = '192.168.1.5';
+        $this->matchPatterns = [];
+
+        $this->expectException(NoMatchException::class);
+        $this->getTargetObject()->match('');
+    }
+
+    public function testMatcherIsValidator(): void
+    {
+        $this->assertInstanceOf(MatcherValidatorInterface::class, $this->getTargetObject());
     }
 
     /**
-     * @param RuleMatch $match
-     * @param string $matchPattern
+     * @return array<string, array{string[]}>
      */
+    public static function getValidValues(): array
+    {
+        return [
+            'single ip' => [['192.168.1.5']],
+            'multiple patterns' => [['192.168.1.5', '10.0.0.0/8', '2001:db8::/32', '192.168.2.1 - 192.168.2.9']],
+            'wildcard' => [['*']],
+        ];
+    }
+
+    /**
+     * @param string[] $patterns
+     */
+    #[DataProvider('getValidValues')]
+    public function testValidateAcceptsValidPatterns(array $patterns): void
+    {
+        $this->matchPatterns = $patterns;
+        $this->getTargetObject()->validate(implode("\n", $patterns));
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return array<string, array{string[], string}>
+     */
+    public static function getInvalidValues(): array
+    {
+        return [
+            'empty' => [[], 'IP pattern can not be empty'],
+            'partial wildcard' => [['192.168.1.*'], 'IP pattern "192.168.1.*" is invalid'],
+            'prefix too long' => [['10.0.0.0/33'], 'IP pattern "10.0.0.0/33" is invalid'],
+            'reversed range' => [['192.168.1.9 - 192.168.1.1'], 'IP pattern "192.168.1.9 - 192.168.1.1" is invalid'],
+            'one invalid pattern' => [['192.168.1.5', 'foo'], 'IP pattern "foo" is invalid'],
+        ];
+    }
+
+    /**
+     * @param string[] $patterns
+     */
+    #[DataProvider('getInvalidValues')]
+    public function testValidateRejectsInvalidPatterns(array $patterns, string $expectedMessage): void
+    {
+        $this->matchPatterns = $patterns;
+
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage($expectedMessage);
+        $this->getTargetObject()->validate(implode("\n", $patterns));
+    }
+
     private function assertMessageDoesNotRevealPattern(RuleMatch $match, string $matchPattern): void
     {
-        $rule = $this->createMock(RuleInterface::class);
-        $rule->method('getFrontendLabel')->willReturn('');
-        $match->setRule($rule);
-
-        $message = $match->getMessage();
+        $message = $this->getMessage($match);
         $this->assertStringNotContainsString('Matched IP with', $message);
         $matchPattern = trim($matchPattern, " \f\n\r\t\v\x00");
         if (!str_contains($this->currentIpValue, $matchPattern)) {
@@ -106,46 +176,23 @@ class MatcherTest extends TestCase
         }
     }
 
-    /**
-     * @return Target
-     */
-    protected function getTargetObject(): Target
+    private function getMessage(RuleMatch $match, string $frontendLabel = ''): string
     {
-        $currentIp = $this->getCurrentIp();
-        $helper = $this->getHelperMock();
-        $ipMatcher = new IpMatcher();
+        $rule = $this->createMock(RuleInterface::class);
+        $rule->method('getFrontendLabel')->willReturn($frontendLabel);
+        $match->setRule($rule);
 
-        $debugger = $this->createMock(Debugger::class);
-
-        $target = new Target($currentIp, $ipMatcher, $helper, $debugger);
-
-        return $target;
+        return $match->getMessage();
     }
 
-    /**
-     * @return CurrentIp
-     */
-    protected function getCurrentIp(): CurrentIp
+    private function getTargetObject(): Target
     {
         $currentIp = $this->createMock(CurrentIp::class);
         $currentIp->method('getValue')->willReturn($this->currentIpValue);
 
-        return $currentIp;
-    }
+        $helper = $this->createMock(Data::class);
+        $helper->method('stringToArray')->willReturnCallback(fn () => $this->matchPatterns);
 
-    /**
-     * @return Data
-     */
-    protected function getHelperMock(): Data
-    {
-        $helper = $this->createMock(
-            Data::class
-        );
-
-        $helper
-            ->method('stringToArray')
-            ->willReturn([$this->currentMatchPattern]);
-
-        return $helper;
+        return new Target($currentIp, new IpMatcher(), $helper, $this->debugger);
     }
 }

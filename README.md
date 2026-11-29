@@ -22,7 +22,7 @@ This specific module allows you to match by a specific IP pattern. The following
 
 Multiple patterns can be separated by a newline, `,`, `;` or `|`.
 
-Be careful with `*`: a rule with this pattern blocks orders from every visitor of the store. Partial wildcards like `192.168.1.*` are not supported and never match. Use a CIDR range like `192.168.1.0/24` instead. Invalid patterns (like `192.168.1.0/33`) are skipped and never match.
+Be careful with `*`: a rule with this pattern blocks orders from every visitor of the store. Partial wildcards like `192.168.1.*` are not supported. Use a CIDR range like `192.168.1.0/24` instead. Invalid patterns (like `192.168.1.*`, `192.168.1.0/33` or a reversed range like `192.168.1.10 - 192.168.1.1`) are rejected when saving a rule. Invalid patterns that were saved with an older version are skipped and never match.
 
 ### Installation
 To install this module, use the following commands. First, install this module using composer. Note that this step will fail if the `Yireo_SalesBlock2` is not installed yet.

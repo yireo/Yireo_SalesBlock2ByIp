@@ -11,7 +11,9 @@
 
 namespace Yireo\SalesBlock2ByIp\Matcher;
 
+use Magento\Framework\Exception\LocalizedException;
 use Yireo\SalesBlock2\Api\MatcherInterface;
+use Yireo\SalesBlock2\Api\MatcherValidatorInterface;
 use Yireo\SalesBlock2\Exception\NoMatchException;
 use Yireo\SalesBlock2\Helper\Data;
 use Yireo\SalesBlock2\Logger\Debugger;
@@ -23,7 +25,7 @@ use Yireo\SalesBlock2ByIp\Utils\IpMatcher;
  * Class Matcher
  * @package Yireo\SalesBlock2ByIp\Matcher
  */
-class Matcher implements MatcherInterface
+class Matcher implements MatcherInterface, MatcherValidatorInterface
 {
     /**
      * @var CurrentIp
@@ -111,5 +113,30 @@ class Matcher implements MatcherInterface
         }
 
         throw new NoMatchException(__('No match found'));
+    }
+
+    /**
+     * @param string $value
+     * @return void
+     * @throws LocalizedException
+     */
+    public function validate(string $value): void
+    {
+        $patterns = $this->helper->stringToArray($value);
+        if (empty($patterns)) {
+            throw new LocalizedException(__('IP pattern can not be empty'));
+        }
+
+        foreach ($patterns as $pattern) {
+            if (!$this->ipMatcher->isValidPattern($pattern)) {
+                throw new LocalizedException(
+                    __(
+                        'IP pattern "%1" is invalid. Use an IP address, a CIDR range, a range like %2 or *',
+                        $pattern,
+                        '192.168.1.1 - 192.168.1.10'
+                    )
+                );
+            }
+        }
     }
 }
