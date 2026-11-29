@@ -19,7 +19,7 @@ namespace Yireo\SalesBlock2ByIp\Test\Unit\DataProvider;
 class IpPatterns
 {
     /**
-     * @return array
+     * @return array<int, array{string, string, bool}>
      */
     public static function getData(): array
     {
