@@ -82,12 +82,12 @@ class IpMatcher
         }
 
         try {
-            [$start, $end] = IPUtils::parseRange($pattern);
+            [$start] = IPUtils::parseRange($pattern);
         } catch (Throwable) {
             return false;
         }
 
-        return is_string($start) && is_string($end);
+        return $start !== false;
     }
 
     /**
