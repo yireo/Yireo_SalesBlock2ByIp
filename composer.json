@@ -18,6 +18,7 @@
     },
     "require-dev": {
         "ext-json": "*",
+        "loki/magento2-functional-tests": "@dev",
         "magento/module-catalog": "^104.0",
         "magento/module-quote": "^101.2",
         "magento/module-sales": "^103.0",
