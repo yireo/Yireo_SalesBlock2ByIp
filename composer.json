@@ -14,7 +14,7 @@
         "magento/framework": "^101.0|^102.0|^103.0",
         "php": ">=8.2 <8.6",
         "wikimedia/ip-utils": "^4.0.1 || ^5.0",
-        "yireo/magento2-salesblock2": "^2.2"
+        "yireo/magento2-salesblock2": "^2.3"
     },
     "require-dev": {
         "ext-json": "*",
