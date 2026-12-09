@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 08 December 2026
+### Added
+- Invalid IP patterns (like 192.168.1.*, 192.168.1.0/33 or a reversed range) are now rejected with an error message when saving a rule, instead of being silently skipped
+
+### Fixed
+- Trusted proxies written in a different notation (uppercase, expanded or IPv4-mapped IPv6) were not recognized
+- Require yireo/magento2-salesblock2 2.3.0 or newer, which provides the rule validation interface used by this module
+
 ## [3.0.0] - 25 November 2026
 ### Changed
 - BREAKING: No longer overrides Magento's RemoteAddress to trust X-Forwarded-For globally, which let visitors fake their IP and weakened core features (maintenance allowlist, CAPTCHA, rate limits); stores behind a reverse proxy must now configure RemoteAddress themselves (see README)
