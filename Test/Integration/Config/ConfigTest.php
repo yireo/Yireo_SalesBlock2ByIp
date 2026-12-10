@@ -10,6 +10,7 @@ class ConfigTest extends TestCase
 {
     /**
      * @magentoConfigFixture default/salesblock/settings/trusted_proxies 10.0.0.1, foo, 2001:db8::1
+     * @magentoConfigFixture current_store salesblock/settings/trusted_proxies 10.0.0.1, foo, 2001:db8::1
      */
     public function testTrustedProxiesAreReadFromConfiguration(): void
     {

@@ -3,6 +3,7 @@
 namespace Yireo\SalesBlock2ByIp\Config;
 
 use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Store\Model\ScopeInterface;
 
 class Config
 {
@@ -16,7 +17,10 @@ class Config
      */
     public function getTrustedProxies(): array
     {
-        $value = (string)$this->scopeConfig->getValue('salesblock/settings/trusted_proxies');
+        $value = (string)$this->scopeConfig->getValue(
+            'salesblock/settings/trusted_proxies',
+            ScopeInterface::SCOPE_STORE
+        );
         $proxies = [];
         foreach ((array)preg_split('/[\s,;]+/', $value) as $proxy) {
             $proxy = trim((string)$proxy, " \f\n\r\t\v\x00");
