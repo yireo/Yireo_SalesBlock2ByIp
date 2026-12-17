@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.2] - 17 December 2026
+### Fixed
+- Autocommitting common files [skip ci]
+
 ## [3.1.1] - 16 December 2026
 ### Fixed
 - Always pass store scope to scopeConfig reads
